@@ -331,6 +331,10 @@ public final class WorldRenderer {
     /// Last GPU frame time, fed by `recordFrameTiming` for the quality governor.
     public let frameTelemetry = FrameTelemetry()
     private var scaledDepth: MTLTexture?
+    /// Ray-traced sun shadow (ray tracing setting). nil = off. Encoded by `encodeSunShadowMask`.
+    public var rayTracedSunShadow: RayTracingSunShadow?
+    /// r8Unorm sun visibility (1 = lit) from the last `encodeSunShadowMask`, sized like the scene depth. nil until first use.
+    public private(set) var sunShadowMask: MTLTexture?
 
     /// Per-device-tier render settings (the app and the CI frame-time test use the same presets).
     public struct Settings: Sendable, Equatable {
@@ -722,6 +726,26 @@ public final class WorldRenderer {
         }
         treeCells = cells
         trees = (mb, ranges.map { (start: $0.0, count: $0.1) }, ib)
+    }
+
+    /// Swaps the active real-world region at a frame boundary. Call on the render thread, between `encode` calls. In-flight
+    /// command buffers retain their buffers, so the previous region's GPU data is freed once those frames finish.
+    public func swapRegion(_ data: RealWorldRenderData) throws { try setRealWorld(data) }
+
+    /// Encodes the ray-traced sun shadow mask for this frame. No-op when `rayTracedSunShadow` is nil. Call after the depth
+    /// pass and before lighting. `invViewProj` must be the inverse of the camera-relative view-projection the scene pass used.
+    public func encodeSunShadowMask(cmd: MTLCommandBuffer, depth: MTLTexture, invViewProj: simd_float4x4,
+                                    sunDirection: SIMD3<Float>, maxDistance: Float) throws {
+        guard let rt = rayTracedSunShadow else { return }
+        if sunShadowMask?.width != depth.width || sunShadowMask?.height != depth.height {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: depth.width, height: depth.height, mipmapped: false)
+            d.usage = [.shaderRead, .shaderWrite]
+            d.storageMode = .private
+            guard let t = device.makeTexture(descriptor: d) else { throw RendererError.commandQueue }
+            sunShadowMask = t
+        }
+        guard let mask = sunShadowMask else { return }
+        try rt.encode(cmd: cmd, depth: depth, visibility: mask, invViewProj: invViewProj, sunDirection: sunDirection, maxDistance: maxDistance)
     }
 
     /// Uploads real-world terrain chunks, tree instances and imagery.
