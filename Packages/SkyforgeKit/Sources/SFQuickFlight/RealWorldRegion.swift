@@ -161,6 +161,19 @@ public struct RealWorldRegion: FlightWorld {
                                   bundledLandCover: bundledLandCover, progress: progress)
     }
 
+    /// Builds the next region for region follow (M1). The origin stays the one the flight already uses, so the
+    /// aircraft's local frame never rebases; only the data centres move to `ahead`, a point on Earth in front of the
+    /// aircraft. `elevation` is the field elevation the renderer already uses (the current region's runway elevation).
+    public static func loadFollow(origin: GeoOrigin, ahead: (latitude: Double, longitude: Double), elevation: Double,
+                                  detail: RealWorldDetail, transport: any HTTPTransport, cache: KeyedCache?,
+                                  progress: @escaping @Sendable (String) -> Void = { _ in }) async throws -> RealWorldRegion {
+        let o = origin.local(latitude: ahead.latitude, longitude: ahead.longitude)
+        return try await assemble(name: "Follow", ident: "", origin: origin, thr: .zero, end: .zero, elevation: elevation,
+                                  widthMetres: 0, lowNumber: 0, detail: detail, transport: transport, cache: cache,
+                                  bundledBuildings: false, bundledLandCover: false,
+                                  dataCentre: SIMD2(o.east, o.north), progress: progress)
+    }
+
     /// Loads a region at any point on Earth, with no airport: a zero-length frame at the point, the ground height
     /// there as the field elevation. Same terrain, imagery and buildings as an airport region; no runway pavement.
     public static func load(latitude: Double, longitude: Double, name: String? = nil, detail: RealWorldDetail,
@@ -179,6 +192,7 @@ public struct RealWorldRegion: FlightWorld {
     static func assemble(name: String, ident: String, origin: GeoOrigin, thr: SIMD2<Double>, end: SIMD2<Double>,
                          elevation: Double?, widthMetres: Double, lowNumber: Int, detail: RealWorldDetail,
                          transport: any HTTPTransport, cache: KeyedCache?, bundledBuildings: Bool, bundledLandCover: Bool,
+                         dataCentre: SIMD2<Double> = .zero,
                          progress: @escaping @Sendable (String) -> Void) async throws -> RealWorldRegion {
         let latC = origin.latitude, lonC = origin.longitude
         let v = end - thr
@@ -188,10 +202,10 @@ public struct RealWorldRegion: FlightWorld {
         let ts = TerrainStreamer(transport: transport, cache: cache, baseline: try? GlobalDEM.bundled())
         // The sharp near layer sits 900 m toward the approach, so both the final-approach start
         // (2 km before the threshold) and the departure end lie well inside it.
-        let nearCentre = -(v / max(len, 1)) * 900
+        let nearCentre = dataCentre - (v / max(len, 1)) * 900
         async let hNear = HeightMosaic.build(origin: origin, centre: nearCentre, halfExtent: detail.nearHalf, size: 512, zoom: 14, streamer: ts)
-        async let hFar = HeightMosaic.build(origin: origin, centre: .zero, halfExtent: detail.farHalf, size: 512, zoom: 10, streamer: ts)
-        async let hMid = HeightMosaic.buildIfComplete(origin: origin, centre: .zero, halfExtent: detail.midHalf, size: 1_024, zoom: 12, streamer: ts)
+        async let hFar = HeightMosaic.build(origin: origin, centre: dataCentre, halfExtent: detail.farHalf, size: 512, zoom: 10, streamer: ts)
+        async let hMid = HeightMosaic.buildIfComplete(origin: origin, centre: dataCentre, halfExtent: detail.midHalf, size: 1_024, zoom: 12, streamer: ts)
         progress("Imagery")
         let usgs = USGSImageryProvider()
         // Bundled aerial surveys (LINZ, New Zealand) replace Sentinel-2 where the pack carries them.
@@ -214,12 +228,12 @@ public struct RealWorldRegion: FlightWorld {
         let sFar = ImageryStreamer(provider: farProvider, transport: transport, cache: cache)
         async let iNear = ImageryMosaic.build(origin: origin, centre: nearCentre, halfExtent: detail.nearHalf, size: nearSize,
                                               provider: nearProvider, streamer: sNear)
-        async let iFar = ImageryMosaic.build(origin: origin, centre: .zero, halfExtent: detail.farHalf, size: detail.imageryFarSize,
+        async let iFar = ImageryMosaic.build(origin: origin, centre: dataCentre, halfExtent: detail.farHalf, size: detail.imageryFarSize,
                                              provider: farProvider, streamer: sFar)
         // Sharp layer (about 0.6 m/px at phone tier, z18) over the start view's foreground: 1.5 km before
         // the threshold, just ahead of the chase camera on the 2 km final. Aerial photo (USGS) only:
         // Sentinel-2 is 10 m native. The app re-streams it ahead of the aircraft in flight.
-        let detailCentre = thr - (v / max(len, 1)) * 1_500
+        let detailCentre = dataCentre + thr - (v / max(len, 1)) * 1_500
         let wantDetail = detail.imageryDetailSize > 0 && aerial
         func pickDetail() -> any ImageryProvider {
             if nearProvider.id == linz.id { return LINZAerialProvider(maxZoom: 18) }
@@ -240,7 +254,7 @@ public struct RealWorldRegion: FlightWorld {
         let midProvider = pickMid()
         let sMid = ImageryStreamer(provider: midProvider, transport: transport, cache: cache)
         async let iMid: ImageryMosaic? = detail.imageryMidSize > 0
-            ? ImageryMosaic.build(origin: origin, centre: .zero, halfExtent: detail.imageryMidHalf, size: detail.imageryMidSize,
+            ? ImageryMosaic.build(origin: origin, centre: dataCentre, halfExtent: detail.imageryMidHalf, size: detail.imageryMidSize,
                                   provider: midProvider, streamer: sMid) : nil
         async let osmFetch = OSMService(transport: transport, cache: cache).data(around: origin, halfExtent: min(detail.nearHalf, 3_000))
         let (hn, hf, inr, ifr) = await (hNear, hFar, iNear, iFar)
