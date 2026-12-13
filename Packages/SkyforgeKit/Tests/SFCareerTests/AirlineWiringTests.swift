@@ -55,6 +55,23 @@ struct AirlineWiringTests {
         }
     }
 
+    @Test func cancellingALegFreesTheCareerForAnotherLeg() {
+        var s = CareerState()
+        let sfc = Economy.spec("org.skyforge.sfc")!
+        s.ownedAircraft.insert(sfc.id)
+        #expect(s.abandonActiveJob() == false)
+        _ = s.accept(airline: wRoute(), aircraft: sfc, pilotRank: .legend)
+        let before = s.credits
+        #expect(s.abandonActiveJob() == true)
+        #expect(s.activeAirlineRoute == nil)
+        #expect(s.activeJob == nil)
+        #expect(s.credits == before)
+        #expect(s.airline.legsFlown == 0)
+        if case .failure = s.accept(airline: wRoute(), aircraft: sfc, pilotRank: .legend) {
+            Issue.record("a cancelled leg should free the career for a new one")
+        }
+    }
+
     @Test func crashedLegRecordsNoLegAndDropsTheRoute() {
         var s = CareerState()
         let sfc = Economy.spec("org.skyforge.sfc")!
@@ -84,5 +101,23 @@ struct AirlineRouteMenuTests {
             }
             #expect(legs == AirlineNetwork.schedule(for: s, dayIndex: 20_000))
         }
+    }
+}
+
+@Suite("Airport matching for legs")
+struct AirportMatchTests {
+    @Test func landingAtTheDestinationMatchesIt() {
+        let hit = AirportMatch.nearest(latitude: 37.62, longitude: -122.37, among: AirlineNetwork.airports)
+        #expect(hit?.icao == "KSFO")
+    }
+
+    @Test func landingFarFromEveryAirportMatchesNone() {
+        // Mid-bay, several kilometres from any listed field.
+        #expect(AirportMatch.nearest(latitude: 37.80, longitude: -122.30, among: AirlineNetwork.airports) == nil)
+    }
+
+    @Test func distanceIsAboutRightForKnownPair() {
+        let km = AirportMatch.distanceKm(latA: 36.587, lonA: -121.843, latB: 37.619, lonB: -122.375)
+        #expect(km > 100 && km < 130)
     }
 }

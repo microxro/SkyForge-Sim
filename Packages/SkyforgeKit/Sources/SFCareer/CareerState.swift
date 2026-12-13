@@ -164,6 +164,16 @@ public struct CareerState: Codable, Sendable, Equatable {
         return .success(())
     }
 
+    /// Drops the active job or airline leg without paying or scoring it, so a leg that cannot be flown
+    /// never blocks the rest of the career. Returns false when nothing was active.
+    @discardableResult
+    public mutating func abandonActiveJob() -> Bool {
+        guard activeJob != nil || activeAirlineRoute != nil else { return false }
+        activeJob = nil
+        activeAirlineRoute = nil
+        return true
+    }
+
     /// Accept a bush contract. Fails if one is already active or the aircraft cannot reach the strip.
     public mutating func accept(bush contract: BushContract, aircraft: HangarAircraft) -> Result<Void, BushRejection> {
         if activeBushContract != nil { return .failure(.alreadyHaveContract) }
