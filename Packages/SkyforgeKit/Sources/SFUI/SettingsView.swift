@@ -169,9 +169,7 @@ public struct SettingsView: View {
     private var hudSection: some View {
         Section {
             Toggle("Show HUD", isOn: $store.settings.hud.showHUD)
-                .disabled(true)
             slider("Instrument scale", $store.settings.hud.instrumentScale, 0.5...2.0)
-                .disabled(true)
             Toggle("Airport labels", isOn: $store.settings.hud.showAirportLabels)
                 .disabled(true)
             Toggle("Traffic labels", isOn: $store.settings.hud.showTrafficLabels)
@@ -200,11 +198,9 @@ public struct SettingsView: View {
     private var accessibilitySection: some View {
         Section {
             slider("Text size", $store.settings.accessibility.textScale, 0.75...2.0)
-                .disabled(true)
             Toggle("Reduce motion", isOn: $store.settings.accessibility.reduceMotion)
                 .disabled(true)
             Toggle("High-contrast HUD", isOn: $store.settings.accessibility.highContrastHUD)
-                .disabled(true)
             Picker("Colour vision", selection: $store.settings.accessibility.colourblindMode) {
                 Text("None").tag(ColourblindMode.none)
                 Text("Protanopia").tag(ColourblindMode.protanopia)
