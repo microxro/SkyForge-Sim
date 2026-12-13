@@ -10,6 +10,7 @@ import SFAtmosphere
 import SFQuickFlight
 import SFWorldGen
 import SFWeather
+import SFPerf
 
 struct WorldUniforms {
     var viewProj: simd_float4x4
