@@ -55,6 +55,23 @@ struct AirlineWiringTests {
         }
     }
 
+    @Test func cancellingALegFreesTheCareerForAnotherLeg() {
+        var s = CareerState()
+        let sfc = Economy.spec("org.skyforge.sfc")!
+        s.ownedAircraft.insert(sfc.id)
+        #expect(s.abandonActiveJob() == false)
+        _ = s.accept(airline: wRoute(), aircraft: sfc, pilotRank: .legend)
+        let before = s.credits
+        #expect(s.abandonActiveJob() == true)
+        #expect(s.activeAirlineRoute == nil)
+        #expect(s.activeJob == nil)
+        #expect(s.credits == before)
+        #expect(s.airline.legsFlown == 0)
+        if case .failure = s.accept(airline: wRoute(), aircraft: sfc, pilotRank: .legend) {
+            Issue.record("a cancelled leg should free the career for a new one")
+        }
+    }
+
     @Test func crashedLegRecordsNoLegAndDropsTheRoute() {
         var s = CareerState()
         let sfc = Economy.spec("org.skyforge.sfc")!

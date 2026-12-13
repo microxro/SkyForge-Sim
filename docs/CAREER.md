@@ -17,7 +17,8 @@ Pure-Swift, Linux-testable module that turns flights into long-term progression.
 - **SOP checklist**: `SOPChecklist.standard` in flight order. Required steps are 80% of the SOP score.
 - **Settlement**: `AirlineEngine.settle` updates reputation, legs, best score and rank. It never pays out, so money is not counted twice.
 - **Saves**: stored as `CareerState.airline`. Old saves decode with a fresh record.
-- **Not yet**: UI screens, a larger civil aircraft for Senior Captain, and in-flight SOP ticks from SFGameplay.
+- **Cancel**: the Airline tab has a Cancel leg button. It clears the active leg with no pay and no reputation change, so a leg can never lock the career.
+- **Not yet**: flights do not settle legs. `QuickFlightView` always records a free flight and never sets `arrivalICAO`, so a leg cannot be completed in the app yet. Destinations (KSFO, KSJC, KSBP, KLAX) are not bundled. Needs a touchdown-to-airport match and a way to fly to the destination. Also a larger civil aircraft for Senior Captain, and in-flight SOP ticks from SFGameplay.
 
 ## Integration contract
 The sim/gameplay/UI layers build a `FlightReport` when a flight ends and call:

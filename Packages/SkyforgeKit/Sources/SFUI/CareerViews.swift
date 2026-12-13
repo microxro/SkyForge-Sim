@@ -139,6 +139,11 @@ struct AirlineView: View {
                     .font(.callout)
                 if let route = career.activeAirlineRoute {
                     Label("Active: \(route.origin.icao) to \(route.destination.icao)", systemImage: "airplane")
+                    Button("Cancel this leg", role: .destructive) {
+                        career.abandonActiveJob()
+                        message = "Leg cancelled. No pay and no reputation change."
+                        onChange()
+                    }
                 }
                 if let message { Text(message).font(.callout) }
             }
