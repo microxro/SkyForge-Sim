@@ -51,6 +51,11 @@ public enum FrameRateCap: Int, Codable, Sendable, CaseIterable {
     case unlimited = 0
 }
 
+extension FrameRateCap {
+    /// Frames per second to request from MTKView. Unlimited asks for 120, the top display rate, which the display caps.
+    public var preferredFPS: Int { self == .unlimited ? 120 : rawValue }
+}
+
 public enum GraphicsPreset: String, Codable, Sendable, CaseIterable {
     case low, medium, high, ultra, custom
 }

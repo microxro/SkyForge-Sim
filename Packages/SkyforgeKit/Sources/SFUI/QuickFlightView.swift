@@ -157,6 +157,30 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
     private var audio: ProceduralAudioEngine?
     private var renderer: WorldRenderer?
     private var governor: QualityGovernor?
+    /// The view this controller draws into, and the frame rate the user chose (Settings > Frame rate cap).
+    private weak var mtkView: MTKView?
+    private var userFPS = 60
+
+    /// Applies a Settings frame-rate cap to the running view and to the governor's budget, live.
+    func applyFrameRateCap(_ cap: FrameRateCap) {
+        userFPS = cap.preferredFPS
+        mtkView?.preferredFramesPerSecond = userFPS
+        governor?.setTargetFPS(userFPS)
+    }
+
+    /// Applies a governor plan to the renderer and the view's frame rate. The plan's own cap only lowers the user's cap.
+    private func applyGovernedPlan(_ plan: QualityPlan) {
+        renderer?.applyQuality(plan, base: qualityBase)
+        mtkView?.preferredFramesPerSecond = plan.fpsCap > 0 ? min(plan.fpsCap, userFPS) : userFPS
+    }
+
+    /// Memory pressure from the stability monitor: step the quality ladder down one level and trim the caches.
+    func handleMemoryPressure(_ p: MemoryPressure) {
+        guard p != .normal, governor != nil else { renderer?.relieveMemoryPressure(p); return }
+        governor?.stepDown()
+        if let plan = governor?.plan { applyGovernedPlan(plan) }
+        renderer?.relieveMemoryPressure(p)
+    }
     private var qualityBase: WorldRenderer.Settings = .high
     private var depth: MTLTexture?
     private var last: CFTimeInterval?
@@ -245,7 +269,9 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
         view.colorPixelFormat = .bgra8Unorm
         view.depthStencilPixelFormat = .invalid
         view.framebufferOnly = false
-        view.preferredFramesPerSecond = 60
+        mtkView = view
+        userFPS = SettingsStore.current().graphics.frameRateCap.preferredFPS
+        view.preferredFramesPerSecond = userFPS
         view.delegate = self
         let tier = DeviceTierDetector.detect(device: device)
         skyWorldDetail = tier == .low ? .phone : (tier == .medium ? .tablet : .desktop)
@@ -267,7 +293,7 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
         qualityBase.vegetationDensity = Float(graphics.vegetationDensity)
         qualityBase.drawDistanceScale = Float(graphics.lodDistance)
         renderer?.apply(qualityBase)
-        governor = QualityGovernor(tier: PerfTier(deviceTier: tier), targetFPS: 60)
+        governor = QualityGovernor(tier: PerfTier(deviceTier: tier), targetFPS: userFPS)
         startAudio()
         switch location {
         case .skyWorld:
@@ -482,7 +508,7 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
         // Feed the governor: GPU time from the most recent completed frame, CPU time as this frame's encode cost.
         let encodeMS = (CACurrentMediaTime() - encodeStart) * 1_000
         if let plan = governor?.update(GovernorSample(gpuMS: r.frameTelemetry.lastGPUMS, cpuMS: encodeMS), now: now) {
-            r.applyQuality(plan, base: qualityBase)
+            applyGovernedPlan(plan)
         }
         hudCounter += 1
         tutorialElapsed += dt
