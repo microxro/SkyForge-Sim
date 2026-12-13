@@ -1461,7 +1461,12 @@ public final class WorldRenderer {
         let uNear = placement(imageryNear), uFar = placement(imageryFar), uDetail = placement(imageryDetail), uMid = placement(imageryMid)
         let uFieldGrid: SIMD4<Float> = parcelTex.map { SIMD4<Float>(Float($0.grid.iu0), Float($0.grid.iv0), Float($0.grid.width), Float($0.grid.height)) } ?? .zero
         let uCameraPos = SIMD4<Float>(Float(Self.wrap(c.position.x)), Float(Self.wrap(c.position.y)), Float(c.position.z), 0)
-        let uCameraLocal = SIMD4<Float>(Float(c.position.x), Float(c.position.y), Float(c.position.z), 0)
+        // w = canopy rain coverage 0...1 (AircraftRain): read by canopy_glass_fragment. Intensity 1 maps to 12 mm/h.
+        let rainLike = weatherEffects.precipitation == .rain || weatherEffects.precipitation == .drizzle
+        let canopyRain: Float = rainLike
+            ? AircraftRain.coverage(rainRate: Float(weatherEffects.precipitationIntensity) * 12, airspeed: Float(weatherAirspeed))
+            : 0
+        let uCameraLocal = SIMD4<Float>(Float(c.position.x), Float(c.position.y), Float(c.position.z), canopyRain)
         let fieldSeed: Float = Float(fieldPattern?.seed ?? 0)
         let fieldMode: Float = fieldPattern.map { $0.autumn ? 2 : 1 } ?? 0
         let cascadeCount: Float = doShadows ? Float(ShadowCascades.count) : 0

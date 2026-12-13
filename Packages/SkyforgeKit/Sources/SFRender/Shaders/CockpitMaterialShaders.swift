@@ -393,6 +393,14 @@ public enum CockpitMaterialShaders {
         float shieldSun = vis * saturate(toSun.z * 3.0);
         CKGlassOut g = ck_canopyGlass(n, v, toSun, sunRad, u.ambientSky.rgb, ambient, shieldSun, rb1, rb2,
                                       in.local, fp, gp.x, gp.y, gp.z);
+        // Rain on the canopy (AircraftRain.coverage in cameraLocal.w): beads of water on the pane, in pane
+        // coordinates (across = body y, aft = -body x), each a small bright, slightly more opaque drop.
+        float rainCover = u.cameraLocal.w;
+        if (rainCover > 0.0) {
+            float3 drops = ax_rain(float2(in.local.y, -in.local.x), rainCover, 1.1, 0.15, u.skyZenith.w, 2);
+            g.alpha = saturate(g.alpha + drops.x * 0.22);
+            g.rgb += drops.x * 0.05 * u.ambientSky.rgb;
+        }
         return float4(g.rgb * u.sunColour.w * sk.glass, g.alpha * sk.glass);
     }
     """
