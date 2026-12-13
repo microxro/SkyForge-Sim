@@ -658,7 +658,9 @@ public final class WorldRenderer {
     /// Instances are a separate list from the tree pass, so vegetation adds to the trees for now.
     private func setVegetation(_ list: [RealWorldRenderData.Tree]) throws {
         vegBatches = []
-        let meshes = VegetationModels.buildAll(tier: .high).full
+        // Only the full-detail meshes are uploaded here. `buildAll` also built the card LOD meshes,
+        // which nothing reads, so skipping them cuts tree-load CPU time without changing any output.
+        let meshes = SpeciesKind.allCases.map { VegetationModels.build($0, detail: 0, tier: .high) }
         var buckets = [[PackedTreeInstance]](repeating: [], count: meshes.count)
         for (i, t) in list.enumerated() where i % 4 == 0 {
             let s = VegetationModels.species(x: t.position.x, y: t.position.y, climate: 0).rawValue
