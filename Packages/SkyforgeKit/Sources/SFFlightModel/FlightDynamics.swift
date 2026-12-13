@@ -427,7 +427,9 @@ public struct FlightModel: Sendable {
         let a = config.aero
         let cLReq = config.mass * ISA.g0 / (0.5 * rho * v * v * config.wingArea)
         let alpha0 = clamp((cLReq - a.cL0 - a.cLFlap * flaps) / a.cLAlpha, -0.1, 0.35)
-        let de0 = (a.cm0 + a.cmAlpha * alpha0 + a.cmFlap * flaps) / a.cmElevator   // deflection (rad)
+        // Cm = cm0 + cmAlpha*alpha + cmFlap*flaps + cmElevator*de = 0, so de = -(...)/cmElevator (rad).
+        // The stick is the negative of the surface deflection, so the guess below is -de / elevatorMax.
+        let de0 = -(a.cm0 + a.cmAlpha * alpha0 + a.cmFlap * flaps) / a.cmElevator
         var x = SIMD3<Double>(alpha0, clamp(-de0 / config.elevatorMax, -1, 1), 0.5) // alpha, elevator, throttle
         if let w = warmStart, w.converged { x = SIMD3(w.alpha, w.inputs.elevator, w.inputs.throttle) }
         func make(_ x: SIMD3<Double>) -> (AircraftState, ControlInputs) {
