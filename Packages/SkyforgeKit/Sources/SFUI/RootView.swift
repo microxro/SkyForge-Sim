@@ -32,6 +32,13 @@ public struct SkyforgeRootView: View {
                         onTutorialFinished: { tutorialCompleted = true; startDiscoveryFlight = true })
     }
 
+    /// However the tutorial is left (finished, closed early or swiped away), it does not open by itself again.
+    /// The "Learn to fly" row in the hub still opens it at any time.
+    private func tutorialLeft() {
+        tutorialCompleted = true
+        startDiscoveryIfRequested()
+    }
+
     /// Hands the finished tutorial to the flight school: the first lesson is the Discovery Flight.
     private func startDiscoveryIfRequested() {
         guard startDiscoveryFlight else { return }
@@ -155,9 +162,9 @@ public struct SkyforgeRootView: View {
             #endif
             .onAppear { if !tutorialCompleted { showingTutorial = true } }
             #if os(iOS)
-            .fullScreenCover(isPresented: $showingTutorial, onDismiss: startDiscoveryIfRequested) { tutorialScreen }
+            .fullScreenCover(isPresented: $showingTutorial, onDismiss: tutorialLeft) { tutorialScreen }
             #else
-            .sheet(isPresented: $showingTutorial, onDismiss: startDiscoveryIfRequested) { tutorialScreen.frame(minWidth: 1100, minHeight: 700) }
+            .sheet(isPresented: $showingTutorial, onDismiss: tutorialLeft) { tutorialScreen.frame(minWidth: 1100, minHeight: 700) }
             #endif
             .onChange(of: showingFlight) { _, isShowing in
                 if !isShowing { flightAircraft = AircraftCatalog.sf1Trainer; flightMission = nil }   // plain Quick Flight buttons fly the SF-1

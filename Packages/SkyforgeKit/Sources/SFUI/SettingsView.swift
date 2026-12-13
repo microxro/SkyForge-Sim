@@ -35,6 +35,10 @@ public final class SettingsStore {
 public enum SettingsAvailability {
     /// Flips to true when the ray-tracing renderer lands.
     public static let rayTracing = false
+
+    /// Options that are saved but nothing reads yet. They stay greyed out until their feature is wired up,
+    /// so a pilot never flips a switch that does nothing.
+    public static let note = "Greyed-out options are saved for later. They do nothing in this build yet."
 }
 
 public struct SettingsView: View {
@@ -53,6 +57,7 @@ public struct SettingsView: View {
             unitsSection
             accessibilitySection
             languageSection
+            Section { Text(SettingsAvailability.note).font(.footnote).foregroundStyle(.secondary) }
             if let error = store.saveError {
                 Section { Text(error).font(.footnote).foregroundStyle(.red) }
             }
@@ -112,6 +117,7 @@ public struct SettingsView: View {
                 Text("120 fps").tag(FrameRateCap.fps120)
                 Text("Unlimited").tag(FrameRateCap.unlimited)
             }
+            .disabled(true)
             Toggle("Vertical sync", isOn: $store.settings.graphics.vsync)
         } header: {
             Text("Graphics")
@@ -125,6 +131,7 @@ public struct SettingsView: View {
             Toggle("Frame rate overlay", isOn: $store.settings.performance.showFPSOverlay)
             Toggle("GPU time overlay", isOn: $store.settings.performance.showGPUTime)
             Toggle("Adaptive quality", isOn: $store.settings.performance.adaptiveQuality)
+                .disabled(true)
         } header: { Text("Performance") }
     }
 
@@ -153,6 +160,7 @@ public struct SettingsView: View {
                 Text("Simulation").tag(RealismLevel.simulation)
             }
             Toggle("Auto trim", isOn: $store.settings.gameplay.autoTrim)
+                .disabled(true)
             Toggle("Auto rudder", isOn: $store.settings.gameplay.autoRudder)
             Toggle("Stall warning assist", isOn: $store.settings.gameplay.stallWarningAssist)
         } header: { Text("Gameplay") }
@@ -161,9 +169,13 @@ public struct SettingsView: View {
     private var hudSection: some View {
         Section {
             Toggle("Show HUD", isOn: $store.settings.hud.showHUD)
+                .disabled(true)
             slider("Instrument scale", $store.settings.hud.instrumentScale, 0.5...2.0)
+                .disabled(true)
             Toggle("Airport labels", isOn: $store.settings.hud.showAirportLabels)
+                .disabled(true)
             Toggle("Traffic labels", isOn: $store.settings.hud.showTrafficLabels)
+                .disabled(true)
         } header: { Text("HUD") }
     }
 
@@ -188,15 +200,20 @@ public struct SettingsView: View {
     private var accessibilitySection: some View {
         Section {
             slider("Text size", $store.settings.accessibility.textScale, 0.75...2.0)
+                .disabled(true)
             Toggle("Reduce motion", isOn: $store.settings.accessibility.reduceMotion)
+                .disabled(true)
             Toggle("High-contrast HUD", isOn: $store.settings.accessibility.highContrastHUD)
+                .disabled(true)
             Picker("Colour vision", selection: $store.settings.accessibility.colourblindMode) {
                 Text("None").tag(ColourblindMode.none)
                 Text("Protanopia").tag(ColourblindMode.protanopia)
                 Text("Deuteranopia").tag(ColourblindMode.deuteranopia)
                 Text("Tritanopia").tag(ColourblindMode.tritanopia)
             }
+            .disabled(true)
             Toggle("Subtitles", isOn: $store.settings.accessibility.subtitles)
+                .disabled(true)
         } header: { Text("Accessibility") }
     }
 
