@@ -6,10 +6,6 @@ import Foundation
 import Dispatch
 #endif
 
-public enum MemoryPressure: Sendable, Equatable {
-    case warning, critical
-}
-
 public enum MemoryPressurePolicy {
     /// Quality levels index `QualityLadder.plans`, where higher means more trimmed. Any pressure steps down one level.
     public static func level(after pressure: MemoryPressure, current: Int, maxLevel: Int) -> Int {
