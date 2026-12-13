@@ -103,3 +103,21 @@ struct AirlineRouteMenuTests {
         }
     }
 }
+
+@Suite("Airport matching for legs")
+struct AirportMatchTests {
+    @Test func landingAtTheDestinationMatchesIt() {
+        let hit = AirportMatch.nearest(latitude: 37.62, longitude: -122.37, among: AirlineNetwork.airports)
+        #expect(hit?.icao == "KSFO")
+    }
+
+    @Test func landingFarFromEveryAirportMatchesNone() {
+        // Mid-bay, several kilometres from any listed field.
+        #expect(AirportMatch.nearest(latitude: 37.80, longitude: -122.30, among: AirlineNetwork.airports) == nil)
+    }
+
+    @Test func distanceIsAboutRightForKnownPair() {
+        let km = AirportMatch.distanceKm(latA: 36.587, lonA: -121.843, latB: 37.619, lonB: -122.375)
+        #expect(km > 100 && km < 130)
+    }
+}

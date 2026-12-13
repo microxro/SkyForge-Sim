@@ -124,6 +124,8 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
     private var tutorialElapsed: Double = 0
     /// A free flight is recorded to the career once, at its first landing or crash.
     private var careerRecorded = false
+    /// Ground distance flown so far (m), for airline leg scoring.
+    private var odometerM = 0.0
     /// AI traffic, the tower and ownship in the tower's picture, for free flight only (missions keep their own rules).
     private(set) var tower: TowerSession?
     /// The tower's last messages, shown under the HUD.
@@ -544,12 +546,29 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
         guard !careerRecorded, mission == nil else { return }
         careerRecorded = true
         var report = FlightReport(kind: .freeFlight, aircraftID: spec.id, durationS: session.time,
-                                  landed: event != nil, crashed: session.crashed,
+                                  distanceM: odometerM, landed: event != nil, crashed: session.crashed,
                                   endedAt: Int(Date().timeIntervalSince1970))
         if let e = event { report.applyTouchdown(e) }
+        attributeToActiveJob(&report)
         if let outcome = SaveStore(url: SaveStore.defaultURL).record(report) {
             attribution.append("Career: +\(outcome.xpGained) XP\(outcome.leveledUpTo.map { ", level \($0)" } ?? "")")
         }
+    }
+
+    /// Credits the flight to the pilot's active job or airline leg. An airline leg needs the departure and the
+    /// landing airport: both are matched from the real-world origin and the touchdown position, against the
+    /// network airports. A landing more than 3 km from a listed airport records no arrival, so the leg fails.
+    private func attributeToActiveJob(_ report: inout FlightReport) {
+        guard let career = try? SaveStore(url: SaveStore.defaultURL).load(), let job = career.activeJob else { return }
+        report.kind = .job(jobID: job.id)
+        guard career.activeAirlineRoute != nil, let origin = realRegion?.origin else { return }
+        let start = origin.coordinate(east: 0, north: 0)
+        let s = session.state
+        let touch = origin.coordinate(east: s.positionNED.y, north: s.positionNED.x)
+        report.departureICAO = AirportMatch.nearest(latitude: start.latitude, longitude: start.longitude,
+                                                    among: AirlineNetwork.airports)?.icao ?? ""
+        report.arrivalICAO = AirportMatch.nearest(latitude: touch.latitude, longitude: touch.longitude,
+                                                  among: AirlineNetwork.airports)?.icao
     }
 
     /// Starts the flight audio with the saved volumes. A failure (no output device) is noted and the flight goes on silent.
@@ -571,6 +590,7 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
     }
 
     private func stepGameplay(dt: Double) {
+        odometerM += hypot(session.state.velocityNED.x, session.state.velocityNED.y) * dt
         trackTouchdown()
         if session.crashed { recordFreeFlight(event: nil) }
         // Damage from the last step reaches the next flight step through the control path.
