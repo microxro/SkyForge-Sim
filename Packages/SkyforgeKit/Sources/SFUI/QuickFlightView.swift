@@ -672,6 +672,25 @@ public struct QuickFlightView: View {
     }
 
     public var body: some View {
+        flightScreen.dynamicTypeSize(Self.dynamicType(forTextScale: settings.accessibility.textScale))
+    }
+
+    /// Settings are read when the flight opens, so a change applies to the next flight.
+    private let settings = SettingsStore.current()
+
+    /// Maps the Settings text size (0.75 ... 2.0) onto the system's Dynamic Type steps.
+    static func dynamicType(forTextScale scale: Double) -> DynamicTypeSize {
+        switch scale {
+        case ..<0.9: return .small
+        case ..<1.1: return .large
+        case ..<1.3: return .xLarge
+        case ..<1.5: return .xxLarge
+        case ..<1.75: return .xxxLarge
+        default: return .accessibility1
+        }
+    }
+
+    private var flightScreen: some View {
         ZStack {
             QuickFlightMetalView(controller: controller).ignoresSafeArea()
             #if os(iOS)
@@ -701,9 +720,10 @@ public struct QuickFlightView: View {
                             .buttonStyle(.bordered)
                     }
                     Spacer()
-                    if !controller.cockpit {
+                    if !controller.cockpit && settings.hud.showHUD {
                         InstrumentCanvas(PFD.draw(controller.hud, options: PFDOptions()))
-                            .frame(maxWidth: 360)
+                            .frame(maxWidth: 360 * settings.hud.instrumentScale)
+                            .background(.black.opacity(settings.accessibility.highContrastHUD ? 0.9 : 0))
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                 }
