@@ -19,6 +19,8 @@ public struct SkyforgeRootView: View {
     @State private var showingInstruments = false
     @State private var flightAircraft = AircraftCatalog.sf1Trainer
     @State private var flightMission: MissionDefinition?
+    /// Set when the flight is a flight school lesson, so its result is recorded to the course.
+    @State private var flightLesson: FlightLesson?
     @State private var showingTutorial = false
     /// Set when the tutorial is finished, so the Discovery Flight opens once the tutorial screen has closed.
     @State private var startDiscoveryFlight = false
@@ -47,6 +49,17 @@ public struct SkyforgeRootView: View {
               let mission = MissionCatalog.mission(id: lesson.missionID) else { return }
         flightAircraft = AircraftCatalog.sf1Trainer
         flightMission = mission
+        flightLesson = lesson
+        flightLocation = .defaultStart
+        showingFlight = true
+    }
+
+    /// Flies one flight school lesson in the lesson's own mission, in the trainer.
+    private func startLesson(_ lesson: FlightLesson) {
+        guard let mission = MissionCatalog.mission(id: lesson.missionID) else { return }
+        flightAircraft = AircraftCatalog.sf1Trainer
+        flightMission = mission
+        flightLesson = lesson
         flightLocation = .defaultStart
         showingFlight = true
     }
@@ -61,6 +74,13 @@ public struct SkyforgeRootView: View {
                             showingTutorial = true
                         } label: {
                             SFHubRowLabel(title: "Learn to fly", subtitle: "Interactive tutorial, then a Discovery Flight", symbol: "graduationcap")
+                        }
+                        .buttonStyle(.plain)
+                        Divider().padding(.leading, 60)
+                        NavigationLink {
+                            FlightSchoolView(onStart: startLesson)
+                        } label: {
+                            SFHubRowLabel(title: "Flight school", subtitle: "Lessons and checkrides, in order", symbol: "book.closed")
                         }
                         .buttonStyle(.plain)
                         Divider().padding(.leading, 60)
@@ -156,9 +176,9 @@ public struct SkyforgeRootView: View {
             }
             .navigationTitle("SKYFORGE")
             #if os(iOS)
-            .fullScreenCover(isPresented: $showingFlight) { QuickFlightView(location: flightLocation, aircraft: flightAircraft, mission: flightMission) }
+            .fullScreenCover(isPresented: $showingFlight) { QuickFlightView(location: flightLocation, aircraft: flightAircraft, mission: flightMission, lesson: flightLesson) }
             #else
-            .sheet(isPresented: $showingFlight) { QuickFlightView(location: flightLocation, aircraft: flightAircraft, mission: flightMission).frame(minWidth: 1100, minHeight: 700) }
+            .sheet(isPresented: $showingFlight) { QuickFlightView(location: flightLocation, aircraft: flightAircraft, mission: flightMission, lesson: flightLesson).frame(minWidth: 1100, minHeight: 700) }
             #endif
             .onAppear { if !tutorialCompleted { showingTutorial = true } }
             #if os(iOS)
@@ -167,7 +187,7 @@ public struct SkyforgeRootView: View {
             .sheet(isPresented: $showingTutorial, onDismiss: tutorialLeft) { tutorialScreen.frame(minWidth: 1100, minHeight: 700) }
             #endif
             .onChange(of: showingFlight) { _, isShowing in
-                if !isShowing { flightAircraft = AircraftCatalog.sf1Trainer; flightMission = nil }   // plain Quick Flight buttons fly the SF-1
+                if !isShowing { flightAircraft = AircraftCatalog.sf1Trainer; flightMission = nil; flightLesson = nil }   // plain Quick Flight buttons fly the SF-1
             }
             .sheet(isPresented: $showingInstruments) {
                 InstrumentDemoView()
