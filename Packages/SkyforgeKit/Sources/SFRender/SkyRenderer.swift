@@ -4,25 +4,14 @@ import Foundation
 import Metal
 import MetalKit
 
-/// Matches `SkyUniforms` in SkyShaders.source. MSL packs each `float3` with the scalar after it (float3 is 12 B
-/// with 4 B alignment), but Swift's `SIMD3<Float>` is 16 B. Scalars keep the Swift layout identical to MSL (48 B).
+/// Matches `SkyUniforms` in SkyShaders.source (float3 is 16-byte aligned in MSL constant buffers).
 struct SkyUniforms {
-    var sunDirX: Float, sunDirY: Float, sunDirZ: Float
+    var sunDirection: SIMD3<Float>
     var time: Float
-    var zenithR: Float, zenithG: Float, zenithB: Float
+    var zenithColor: SIMD3<Float>
     var exposure: Float
-    var horizonR: Float, horizonG: Float, horizonB: Float
+    var horizonColor: SIMD3<Float>
     var aspect: Float
-
-    init(sunDirection: SIMD3<Float>, time: Float, zenithColor: SIMD3<Float>, exposure: Float,
-         horizonColor: SIMD3<Float>, aspect: Float) {
-        sunDirX = sunDirection.x; sunDirY = sunDirection.y; sunDirZ = sunDirection.z
-        self.time = time
-        zenithR = zenithColor.x; zenithG = zenithColor.y; zenithB = zenithColor.z
-        self.exposure = exposure
-        horizonR = horizonColor.x; horizonG = horizonColor.y; horizonB = horizonColor.z
-        self.aspect = aspect
-    }
 }
 
 public enum RendererError: Error {
