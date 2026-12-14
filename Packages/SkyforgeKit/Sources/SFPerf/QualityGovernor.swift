@@ -110,6 +110,9 @@ public struct QualityGovernor: Sendable {
 
     public mutating func setTargetFPS(_ fps: Int) { targetMS = RefreshPolicy.budgetMS(fps: fps) }
 
+    /// Steps one level down the ladder at once (memory pressure), clamped to the lowest level.
+    public mutating func stepDown() { level = min(level + 1, QualityLadder.maxLevel) }
+
     /// Feed one frame. Returns the new plan only when the level changed.
     public mutating func update(_ s: GovernorSample, now: Double) -> QualityPlan? {
         // Smooth the worse of GPU and CPU time so a single spike does not move the ladder.

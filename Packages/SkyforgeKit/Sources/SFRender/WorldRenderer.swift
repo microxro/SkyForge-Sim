@@ -10,6 +10,7 @@ import SFAtmosphere
 import SFQuickFlight
 import SFWorldGen
 import SFWeather
+import SFPerf
 
 struct WorldUniforms {
     var viewProj: simd_float4x4
@@ -651,6 +652,14 @@ public final class WorldRenderer {
         imageryDetail = p.map { ($0.texture, $0.centre, $0.half) }
     }
 
+    /// Memory pressure from the app: under a warning or worse, drop the streamed detail imagery, and trim the
+    /// terrain node cache to the pressure's cache budget (`MemoryPressure.cacheScale`). Call on the render thread.
+    public func relieveMemoryPressure(_ p: MemoryPressure) {
+        guard p != .normal else { return }
+        setDetailImagery(nil)
+        cdlodTerrain?.trim(keeping: p.cacheScale)
+    }
+
     /// Centre and half extent of the current detail layer (nil = none).
     public var detailImageryPlacement: (centre: SIMD2<Double>, half: Double)? { imageryDetail.map { ($0.centre, $0.half) } }
 
@@ -658,7 +667,9 @@ public final class WorldRenderer {
     /// Instances are a separate list from the tree pass, so vegetation adds to the trees for now.
     private func setVegetation(_ list: [RealWorldRenderData.Tree]) throws {
         vegBatches = []
-        let meshes = VegetationModels.buildAll(tier: .high).full
+        // Only the full-detail meshes are uploaded here. `buildAll` also built the card LOD meshes,
+        // which nothing reads, so skipping them cuts tree-load CPU time without changing any output.
+        let meshes = SpeciesKind.allCases.map { VegetationModels.build($0, detail: 0, tier: .high) }
         var buckets = [[PackedTreeInstance]](repeating: [], count: meshes.count)
         for (i, t) in list.enumerated() where i % 4 == 0 {
             let s = VegetationModels.species(x: t.position.x, y: t.position.y, climate: 0).rawValue

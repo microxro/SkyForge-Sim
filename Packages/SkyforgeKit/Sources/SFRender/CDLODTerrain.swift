@@ -106,6 +106,14 @@ final class CDLODTerrain {
         return node
     }
 
+    /// Keeps only the most recently used `fraction` of cached nodes (memory pressure). Meshes in use by an
+    /// in-flight command buffer stay alive until that buffer finishes.
+    func trim(keeping fraction: Double) {
+        let keep = Int(Double(cache.count) * max(0, min(1, fraction)))
+        let newest = cache.sorted { $0.value.stamp > $1.value.stamp }.prefix(keep)
+        cache = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+    }
+
     /// Keeps the cache under its limit without dropping nodes the last frame drew. Removes nodes unused for two or more
     /// frames; if still full, removes the least recently used half. Dropped meshes stay alive while a command buffer uses them.
     private func evictStale() {
