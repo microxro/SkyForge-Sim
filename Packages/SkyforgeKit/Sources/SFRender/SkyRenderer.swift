@@ -25,6 +25,13 @@ struct SkyUniforms {
     }
 }
 
+public enum RendererError: Error {
+    case noDevice
+    case commandQueue
+    case shaderCompile(String)
+    case pipeline(String)
+}
+
 extension SkyUniforms {
     init(_ p: SkyParams, aspect: Float) {
         self.init(sunDirection: p.sunDirection, time: p.time, zenithColor: p.zenithColor, exposure: p.exposure,
