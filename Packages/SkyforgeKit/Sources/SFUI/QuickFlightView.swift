@@ -190,10 +190,14 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
     private let start: QuickFlightStart
     let location: QuickFlightLocation
 
+    /// The flight school lesson being flown, if any. Its result is recorded to the course on landing.
+    let lesson: FlightLesson?
+
     init(start: QuickFlightStart, location: QuickFlightLocation, aircraft: PlaneSpec, mission: MissionDefinition?,
-         tutorial withTutorial: Bool = false) {
+         tutorial withTutorial: Bool = false, lesson: FlightLesson? = nil) {
         self.start = start
         self.location = location
+        self.lesson = lesson
         spec = aircraft
         self.mission = mission
         tutorial = withTutorial ? TutorialEngine() : nil
@@ -651,6 +655,9 @@ final class QuickFlightController: NSObject, ObservableObject, MTKViewDelegate {
                                               score: result.score, elapsed: result.elapsed, kills: result.kills,
                                               crashed: session.crashed, endedAt: Int(Date().timeIntervalSince1970))
         LogbookStore(url: LogbookStore.defaultURL).record(report)
+        if let lesson, let verdict = try? FlightSchoolStore(url: FlightSchoolStore.defaultURL).recordLesson(lesson, result: result) {
+            attribution.append("Instructor: " + verdict.debrief)
+        }
         if let outcome = SaveStore(url: SaveStore.defaultURL).record(report), let lvl = outcome.leveledUpTo {
             attribution.append("Career: reached level \(lvl)")
         }
@@ -710,10 +717,10 @@ public struct QuickFlightView: View {
 
     public init(start: QuickFlightStart = .runway, location: QuickFlightLocation = .skyWorld,
                 aircraft: PlaneSpec = AircraftCatalog.sf1Trainer, mission: MissionDefinition? = nil,
-                tutorial: Bool = false, onTutorialFinished: (() -> Void)? = nil) {
+                tutorial: Bool = false, lesson: FlightLesson? = nil, onTutorialFinished: (() -> Void)? = nil) {
         _controller = StateObject(wrappedValue: QuickFlightController(start: start, location: location,
                                                                       aircraft: aircraft, mission: mission,
-                                                                      tutorial: tutorial))
+                                                                      tutorial: tutorial, lesson: lesson))
         self.onTutorialFinished = onTutorialFinished
     }
 

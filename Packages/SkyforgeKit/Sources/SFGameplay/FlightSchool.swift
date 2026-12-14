@@ -213,3 +213,43 @@ public struct FlightSchoolProgress: Sendable, Codable, Equatable {
         return verdict
     }
 }
+
+/// Saves the pilot's place in the flight school to Application Support. A missing or unreadable file
+/// gives a fresh course, so a bad file never stops the pilot flying.
+public struct FlightSchoolStore: Sendable {
+    public let url: URL
+    public init(url: URL) { self.url = url }
+
+    public static var defaultURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("Skyforge", isDirectory: true).appendingPathComponent("flightschool.json")
+    }
+
+    /// Largest save file read (bytes); anything bigger is ignored.
+    public static let maxFileSize = 1_000_000
+
+    public func load() -> FlightSchoolProgress {
+        guard let data = try? Data(contentsOf: url), data.count <= Self.maxFileSize,
+              let progress = try? JSONDecoder().decode(FlightSchoolProgress.self, from: data) else {
+            return FlightSchoolProgress()
+        }
+        return progress
+    }
+
+    public func save(_ progress: FlightSchoolProgress) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(progress).write(to: url, options: .atomic)
+    }
+
+    /// Records a flown lesson and saves it. Returns the instructor's verdict, or nil when the lesson is locked.
+    @discardableResult
+    public func recordLesson(_ lesson: FlightLesson, result: MissionResult) throws -> CheckrideVerdict? {
+        var progress = load()
+        guard let verdict = progress.record(lesson: lesson, result: result) else { return nil }
+        try save(progress)
+        return verdict
+    }
+}
