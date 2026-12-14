@@ -1447,10 +1447,10 @@ public final class WorldRenderer {
         var oceanP = OceanParams()
         oceanP.time = Float(time.truncatingRemainder(dividingBy: 10_000))
         oceanP.windSpeed = oceanWindSpeed; oceanP.windDirection = oceanWindDirection; oceanP.tier = oceanTier
-        let wakeUsed = Array(oceanWakes.prefix(oceanTier.maxWakes))
+        let wakeCount = min(oceanWakes.count, oceanTier.maxWakes)
         var oceanWakeData = [Float](repeating: 0, count: 64)   // 8 wakes x 8 floats = 256 bytes
-        for (i, w) in wakeUsed.enumerated() { oceanWakeData.replaceSubrange(i * 8..<(i * 8 + 8), with: w.packed) }
-        var oceanParamData = oceanP.packed(wakeCount: wakeUsed.count)
+        for (i, w) in oceanWakes.prefix(wakeCount).enumerated() { oceanWakeData.replaceSubrange(i * 8..<(i * 8 + 8), with: w.packed) }
+        var oceanParamData = oceanP.packed(wakeCount: wakeCount)
         enc.setFragmentBytes(&oceanParamData, length: OceanParams.byteSize, index: 6)
         enc.setFragmentBytes(&oceanWakeData, length: oceanWakeData.count * MemoryLayout<Float>.stride, index: 7)
         // Round 5: tier cascade parameters for world_fragment (buffer 12); fwd.w = 0 keeps the legacy cascades.
