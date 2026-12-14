@@ -17,6 +17,9 @@ public actor MultiplayerSession {
     /// Packets that failed wire validation. Counted for diagnostics and anti-cheat review.
     public private(set) var rejectedPackets = 0
 
+    /// True once the transport's event stream has ended (match ended, failed or disconnected). Peers are cleared then.
+    public private(set) var isEnded = false
+
     public init(
         transport: any MultiplayerTransport,
         timeSource: @escaping TimeSource = { ProcessInfo.processInfo.systemUptime }
@@ -39,7 +42,15 @@ public actor MultiplayerSession {
             for await event in events {
                 self.handle(event)
             }
+            self.end()
         }
+    }
+
+    /// The transport stopped delivering events, so no peer can still be connected. Forget them all.
+    private func end() {
+        knownPeers = []
+        buffers = [:]
+        isEnded = true
     }
 
     /// Sends our aircraft state to every peer. Unreliable: a late or lost packet is replaced by the next one.
