@@ -22,7 +22,14 @@ final class MultiplayerLobbyModel {
     func tick() async {
         signedIn = GameCenter.isSignedIn
         if let session {
-            peers = await session.peers
+            if await session.isEnded {
+                // The match ended or failed: drop the session so the lobby stops showing it as connected.
+                self.session = nil
+                peers = []
+                if status == .connected { status = .idle }
+            } else {
+                peers = await session.peers
+            }
         }
     }
 

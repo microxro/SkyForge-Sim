@@ -40,6 +40,21 @@ private func waitUntil(_ condition: () async -> Bool) async throws {
         #expect(await bobSession.pose(of: PeerID("alice"), at: 0) == nil)
     }
 
+    @Test func endedTransportClearsPeersAndMarksSessionEnded() async throws {
+        let network = LoopbackNetwork()
+        let alice = try await network.join(PeerID("alice"))
+        let bob = try await network.join(PeerID("bob"))
+        let bobSession = MultiplayerSession(transport: bob, timeSource: { 0 })
+        await bobSession.start()
+        try await alice.send(state(1, 0).encode(), to: nil, mode: .unreliable)
+        try await waitUntil { await bobSession.peers == [PeerID("alice")] }
+
+        await bob.disconnect()
+        try await waitUntil { await bobSession.isEnded }
+        #expect(await bobSession.peers.isEmpty)
+        #expect(await bobSession.pose(of: PeerID("alice"), at: 0) == nil)
+    }
+
     @Test func malformedPacketIsCountedAndIgnored() async throws {
         let network = LoopbackNetwork()
         let alice = try await network.join(PeerID("alice"))
