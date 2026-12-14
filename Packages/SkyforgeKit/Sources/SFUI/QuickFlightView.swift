@@ -725,7 +725,19 @@ public struct QuickFlightView: View {
     }
 
     public var body: some View {
-        flightScreen.dynamicTypeSize(Self.dynamicType(forTextScale: settings.accessibility.textScale))
+        flightScreen
+            .dynamicTypeSize(Self.dynamicType(forTextScale: settings.accessibility.textScale))
+            .onAppear { startMemoryMonitor() }
+            .onDisappear { memoryMonitor.stop() }
+    }
+
+    /// System memory pressure steps the quality ladder down and trims caches. Never fatal; the warning path is only a hint.
+    @State private var memoryMonitor = MemoryPressureMonitor()
+    private func startMemoryMonitor() {
+        let c = controller
+        memoryMonitor.start { [weak c] pressure in
+            Task { @MainActor in c?.handleMemoryPressure(pressure) }
+        }
     }
 
     /// Settings are read when the flight opens, so a change applies to the next flight.
