@@ -117,7 +117,6 @@ public struct SettingsView: View {
                 Text("120 fps").tag(FrameRateCap.fps120)
                 Text("Unlimited").tag(FrameRateCap.unlimited)
             }
-            .disabled(true)
             Toggle("Vertical sync", isOn: $store.settings.graphics.vsync)
         } header: {
             Text("Graphics")
